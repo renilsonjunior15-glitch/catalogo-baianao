@@ -57,7 +57,16 @@ BASE.forEach(p => {
   p.cores = p.cores || (comEst.length ? comEst : v).map(x => x.cor).filter(Boolean);
 });
 const busca = p => norm([p.nome, p.titulo, p.fabricante, p.tipo, p.tamanho, catDe(p.cat).nome, (p.cores || []).join(' '), p.estrutura, (p.itens || []).join(' '), p.modelo, (p.variantes || []).map(v => v.cod).join(' ')].join(' '));
-BASE.forEach(p => { p._q = busca(p); });
+BASE.forEach(p => { p._q = busca(p); p._n = norm([p.nome, p.titulo, p.fabricante].join(' ')); });
+// pesquisa por nome ou marca: todas as palavras precisam aparecer
+const casaNome = (p, q) => norm(q).split(/\s+/).filter(Boolean).every(t => p._n.includes(t));
+const barraBusca = (id, ph, val = '') => `<div class="qbar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="${id}" type="search" placeholder="${ph}" value="${esc(val)}" autocomplete="off" enterkeyhint="search"><button class="qclear" type="button" aria-label="Limpar" ${val ? '' : 'hidden'}>×</button></div>`;
+function ligaBarra(id, onq) {
+  const i = $('#' + id), c = i.parentElement.querySelector('.qclear');
+  i.addEventListener('input', () => { c.hidden = !i.value; onq(i.value); });
+  c.onclick = () => { i.value = ''; c.hidden = true; onq(''); i.focus(); };
+}
+let qLista = '';
 const qtdDe = p => (p.variantes || []).reduce((s, v) => s + (v.est || 0), 0);
 
 let toastT;
@@ -115,11 +124,13 @@ function viewInicio() {
     <section class="hero">
       <span class="hero-tag">CATÁLOGO 2026</span>
       <h2>O que o cliente procura?</h2>
-      <p>Toque numa categoria ou busque por nome, cor, fabricante ou código.</p>
-      <button class="hero-search" id="heroSearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg> Buscar produto, cor, fabricante…</button>
+      <p>Pesquise pelo nome do produto ou pela marca, ou toque numa categoria.</p>
+      <div class="hero-q">${barraBusca('heroQ', 'Pesquisar por nome ou marca…')}</div>
       <div class="hero-stats"><div><b>${vis.length}</b>produtos</div><div><b>${CATS.length}</b>categorias</div><div><b>${fabs.size}</b>fabricantes</div></div>
       ${window.ESTOQUE_DATA ? `<p style="margin-top:10px;font-size:12px;opacity:.75">Estoque atualizado em ${esc(window.ESTOQUE_DATA)}</p>` : ''}
     </section>
+    <div id="homeRes" hidden></div>
+    <div id="homeBody">
     <div class="section-title"><h3>Categorias</h3></div>
     <div class="cats">${CATS.map(c => {
       const n = BASE.filter(p => p.cat === c.id && (!soEstoque || disponivel(p))).length;
@@ -130,8 +141,15 @@ function viewInicio() {
     }).join('')}</div>
     ${novos.length ? `<div class="section-title"><h3>Novidades</h3><a href="#todos/novos">Ver todos</a></div><div class="hscroll">${novos.map(card).join('')}</div>` : ''}
     ${lista.length ? `<div class="section-title"><h3>Lista do cliente</h3><a href="#lista">Abrir</a></div><div class="hscroll">${lista.map(byId).filter(Boolean).map(card).join('')}</div>` : ''}
+    </div>
   `;
-  $('#heroSearch').onclick = openSearch;
+  ligaBarra('heroQ', q => {
+    const r = $('#homeRes'), b = $('#homeBody');
+    if (!q.trim()) { r.hidden = true; b.hidden = false; return; }
+    const arr = BASE.filter(p => (!soEstoque || disponivel(p)) && casaNome(p, q));
+    r.innerHTML = `<div class="section-title"><h3>${arr.length} resultado${arr.length === 1 ? '' : 's'}</h3></div><div class="grid">${arr.map(card).join('') || '<div class="empty" style="grid-column:1/-1">Nada encontrado com esse nome ou marca.</div>'}</div>`;
+    r.hidden = false; b.hidden = true;
+  });
 }
 
 const filtros = { tipo: '', fab: '', ordem: 'vendas' };
@@ -145,13 +163,14 @@ function viewLista(catId, extra) {
   if (!tipos.includes(filtros.tipo)) filtros.tipo = '';
   if (!fabs.includes(filtros.fab)) filtros.fab = '';
   const render = () => {
-    let arr = base.filter(p => (!soEstoque || disponivel(p)) && (!filtros.tipo || p.tipo === filtros.tipo) && (!filtros.fab || p.fabricante === filtros.fab));
+    let arr = base.filter(p => (!soEstoque || disponivel(p)) && (!qLista.trim() || casaNome(p, qLista)) && (!filtros.tipo || p.tipo === filtros.tipo) && (!filtros.fab || p.fabricante === filtros.fab));
     const o = filtros.ordem;
     if (o !== 'vendas') arr.sort((a, b) => o === 'estoque' ? qtdDe(b) - qtdDe(a) : o === 'largura' ? (a.largura || 99) - (b.largura || 99) : o === 'fab' ? norm(a.fabricante).localeCompare(norm(b.fabricante)) || norm(a.nome).localeCompare(norm(b.nome)) : norm(a.nome).localeCompare(norm(b.nome)));
     $('#count').textContent = `${arr.length} ${arr.length === 1 ? 'produto' : 'produtos'}`;
     $('#grid').innerHTML = arr.length ? arr.map(card).join('') : '<div class="empty" style="grid-column:1/-1">Nenhum produto com esses filtros.</div>';
   };
   main.innerHTML = `
+    <div style="margin-bottom:12px">${barraBusca('qLista', cat ? `Pesquisar em ${cat.nome} por nome ou marca…` : 'Pesquisar por nome ou marca…', qLista)}</div>
     ${!catId ? `<div class="chips">${['', ...CATS.map(c => c.id)].map(id => `<a class="chip ${id === '' ? 'on' : ''}" href="${id ? '#c/' + id : '#todos'}">${id ? esc(catDe(id).nome) : 'Todas'}</a>`).join('')}</div>` : ''}
     ${tipos.length > 1 ? `<div class="chips" id="tipoChips">${['', ...tipos].map(t => `<button class="chip ${t === filtros.tipo ? 'on' : ''}" data-tipo="${esc(t)}">${t ? esc(t) : 'Todos os tipos'}</button>`).join('')}</div>` : ''}
     <div class="toolbar">
@@ -163,6 +182,7 @@ function viewLista(catId, extra) {
     </div>
     <label class="switch" style="margin-bottom:12px"><input type="checkbox" id="soEst" ${soEstoque ? 'checked' : ''}> Só o que tem em estoque</label>
     <div class="grid" id="grid"></div>`;
+  ligaBarra('qLista', q => { qLista = q; render(); });
   $('#ordSel').value = filtros.ordem;
   $('#ordSel').onchange = e => { filtros.ordem = e.target.value; render(); };
   if ($('#fabSel')) $('#fabSel').onchange = e => { filtros.fab = e.target.value; render(); };
@@ -391,11 +411,11 @@ function route() {
   if (!$('#searchbar').hidden) { $('#searchbar').hidden = true; document.body.classList.remove('searching'); $('#searchInput').value = ''; }
   const h = decodeURIComponent(location.hash.slice(1) || 'inicio');
   const [a, b] = h.split('/');
+  if (a !== 'c' && a !== 'todos' && a !== 'p') qLista = '';
   if (a === 'c') viewLista(b);
   else if (a === 'todos') viewLista(null, b);
   else if (a === 'p') viewProduto(b);
   else if (a === 'lista') viewCliente(b);
-  else if (a === 'estoque') viewEstoque();
   else viewInicio();
   if (a !== 'p') window.scrollTo(0, 0);
 }

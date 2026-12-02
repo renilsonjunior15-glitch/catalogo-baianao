@@ -92,6 +92,14 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
 .hero p { margin: 0; opacity: .85; font-size: 14px; }
 .hero-tag { display: inline-block; background: var(--red); color: #fff; font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 6px; margin-bottom: 10px; transform: skew(-8deg); }
 .hero-search { margin-top: 16px; display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; color: var(--ink-3); border-radius: 12px; padding: 12px 14px; font-size: 15px; text-align: left; }
+.qbar { display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 6px 0 14px; height: 50px; box-shadow: var(--shadow); }
+.qbar:focus-within { border-color: var(--navy-2); }
+.qbar svg { color: var(--ink-3); }
+.qbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: var(--ink); }
+.qbar input::-webkit-search-cancel-button { display: none; }
+.qclear { width: 38px; height: 38px; border-radius: 10px; font-size: 24px; line-height: 1; color: var(--ink-3); }
+.hero-q { margin-top: 16px; }
+.hero-q .qbar { border-color: transparent; }
 .hero-stats { display: flex; gap: 18px; margin-top: 14px; font-size: 13px; }
 .hero-stats b { font-size: 18px; display: block; }
 

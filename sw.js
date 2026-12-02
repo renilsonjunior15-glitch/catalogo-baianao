@@ -1,5 +1,5 @@
 // Service worker: deixa o catálogo funcionando offline (inclusive as fotos já vistas).
-const VERSION = 'catalogo-v2';
+const VERSION = 'catalogo-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const IMGS = 'catalogo-img';
 
