@@ -1,5 +1,5 @@
 // Service worker: deixa o catálogo funcionando offline (inclusive as fotos já vistas).
-const VERSION = 'catalogo-v3';
+const VERSION = 'catalogo-v4';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const IMGS = 'catalogo-img';
 
@@ -19,11 +19,16 @@ async function cacheFirst(req, name) {
   if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
   return res;
 }
+// Rede primeiro: com internet, sempre pega a versão nova; sem internet, usa a cópia salva.
 async function shellFirst(req) {
   const cache = await caches.open(VERSION);
-  const hit = await cache.match(req, { ignoreSearch: true });
-  const net = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
-  return hit || (await net) || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+  try {
+    const res = await fetch(req, { cache: 'no-cache' });
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  } catch {
+    return (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+  }
 }
 self.addEventListener('fetch', e => {
   const req = e.request;

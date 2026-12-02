@@ -373,26 +373,6 @@ function viewEstoque() {
   };
 }
 
-// ---------- busca ----------
-function openSearch() {
-  $('#searchbar').hidden = false; document.body.classList.add('searching');
-  const i = $('#searchInput'); i.focus(); if (i.value) doSearch(i.value);
-}
-function closeSearch() {
-  $('#searchbar').hidden = true; document.body.classList.remove('searching'); $('#searchInput').value = '';
-  route();
-}
-function doSearch(q) {
-  const termos = norm(q).split(/\s+/).filter(Boolean);
-  if (!termos.length) { route(); return; }
-  setTop({ title: 'Busca' }); setTab('');
-  const arr = BASE.filter(p => termos.every(t => p._q.includes(t)));
-  main.innerHTML = `<div class="toolbar"><span>${arr.length} resultado${arr.length === 1 ? '' : 's'} para “${esc(q)}”</span></div>
-    <div class="grid">${arr.map(card).join('') || '<div class="empty" style="grid-column:1/-1">Nada encontrado. Tente outro nome, cor ou fabricante.</div>'}</div>`;
-}
-$('#searchBtn').onclick = () => $('#searchbar').hidden ? openSearch() : closeSearch();
-$('#searchClose').onclick = closeSearch;
-$('#searchInput').oninput = e => doSearch(e.target.value);
 
 // favoritar direto no card
 document.addEventListener('click', e => {
@@ -408,7 +388,6 @@ $('#listBtn').onclick = () => { location.hash = '#lista'; };
 function route() {
   if (!$('#viewer').hidden) closeViewer();
   main.onclick = null;
-  if (!$('#searchbar').hidden) { $('#searchbar').hidden = true; document.body.classList.remove('searching'); $('#searchInput').value = ''; }
   const h = decodeURIComponent(location.hash.slice(1) || 'inicio');
   const [a, b] = h.split('/');
   if (a !== 'c' && a !== 'todos' && a !== 'p') qLista = '';
