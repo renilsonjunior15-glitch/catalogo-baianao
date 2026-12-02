@@ -13,17 +13,6 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 let lista = store.get('bn-lista', []);          // lista do cliente (ids)
-let estoqueLocal = store.get('bn-estoque', {}); // ajustes de estoque feitos no aparelho
-let soEstoque = store.get('bn-so-estoque', true);
-
-const ESTOQUE = {
-  sim: { txt: 'Em estoque', cls: 'ok' },
-  pouco: { txt: 'Últimas unidades', cls: 'warn' },
-  encomenda: { txt: 'Sob encomenda', cls: 'warn' },
-  nao: { txt: 'Sem estoque', cls: 'out' }
-};
-const estoqueDe = p => estoqueLocal[p.id] || p.estoque || 'sim';
-const disponivel = p => estoqueDe(p) !== 'nao';
 
 // ---------- cores ----------
 const CORES = [
@@ -50,12 +39,8 @@ const dimsTxt = p => [p.largura && `L ${m(p.largura)}`, p.altura && `A ${m(p.alt
 const catDe = id => CATS.find(c => c.id === id) || { nome: id };
 const byId = id => BASE.find(p => p.id === id);
 const foto = p => (p.fotos && p.fotos[0]) || '';
-// cores = variações com estoque (ou todas, se nenhuma tiver)
-BASE.forEach(p => {
-  const v = p.variantes || [];
-  const comEst = v.filter(x => x.est > 0);
-  p.cores = p.cores || [...new Set((comEst.length ? comEst : v).map(x => x.cor).filter(Boolean))];
-});
+// cores = cores das variações
+BASE.forEach(p => { p.cores = p.cores || [...new Set((p.variantes || []).map(x => x.cor).filter(Boolean))]; });
 const busca = p => norm([p.nome, p.titulo, p.fabricante, p.tipo, p.tamanho, catDe(p.cat).nome, (p.cores || []).join(' '), p.estrutura, (p.itens || []).join(' '), p.modelo, (p.variantes || []).map(v => v.cod).join(' ')].join(' '));
 BASE.forEach(p => { p._q = busca(p); p._n = norm([p.nome, p.titulo, p.fabricante].join(' ')); });
 // pesquisa por nome ou marca: todas as palavras precisam aparecer
@@ -67,7 +52,6 @@ function ligaBarra(id, onq) {
   c.onclick = () => { i.value = ''; c.hidden = true; onq(''); i.focus(); };
 }
 let qLista = '';
-const qtdDe = p => (p.variantes || []).reduce((s, v) => s + (v.est || 0), 0);
 
 let toastT;
 function toast(msg) {
@@ -90,16 +74,15 @@ const heart = '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-
 const chevron = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
 
 function card(p) {
-  const e = ESTOQUE[estoqueDe(p)];
   const on = lista.includes(p.id);
   return `<a class="card" href="#p/${encodeURIComponent(p.id)}">
     <div class="card-img">${foto(p) ? `<img loading="lazy" src="${esc(foto(p))}" alt="">` : '<div class="noimg">sem foto</div>'}</div>
-    ${estoqueDe(p) !== 'sim' ? `<span class="pill ${e.cls}">${e.txt}</span>` : p.novo ? '<span class="pill new">Novo</span>' : ''}
+    ${p.novo ? '<span class="pill new">Novo</span>' : ''}
     <button class="card-fav ${on ? 'on' : ''}" data-fav="${esc(p.id)}" aria-label="Lista do cliente">${heart}</button>
     <div class="card-body">
       <div class="card-name">${esc(p.nome)}</div>
       <div class="card-meta">${esc([p.tipo, p.tamanho].filter(Boolean).join(' · '))}</div>
-      <div class="card-meta" style="color:var(--ink-3)">${esc(p.fabricante || '')}${!estoqueLocal[p.id] && qtdDe(p) ? ` · <b style="color:var(--ok)">${qtdDe(p)} un.</b>` : ''}</div>
+      <div class="card-meta" style="color:var(--ink-3)">${esc(p.fabricante || '')}</div>
       ${(p.cores || []).length ? `<div class="swatches">${p.cores.slice(0, 5).map(swatch).join('')}</div>` : ''}
       <div class="card-dims">${esc(dimsTxt(p))}</div>
     </div>
@@ -117,8 +100,8 @@ function setTab(t) { document.querySelectorAll('.tabbar a').forEach(a => a.class
 
 function viewInicio() {
   setTop(); setTab('inicio');
-  const vis = BASE.filter(p => !soEstoque || disponivel(p));
-  const novos = BASE.filter(p => p.novo && disponivel(p)).slice(0, 12);
+  const vis = BASE;
+  const novos = BASE.filter(p => p.novo).slice(0, 12);
   const fabs = new Set(BASE.map(p => p.fabricante).filter(Boolean));
   main.innerHTML = `
     <section class="hero">
@@ -127,13 +110,12 @@ function viewInicio() {
       <p>Pesquise pelo nome do produto ou pela marca, ou toque numa categoria.</p>
       <div class="hero-q">${barraBusca('heroQ', 'Pesquisar por nome ou marca…')}</div>
       <div class="hero-stats"><div><b>${vis.length}</b>produtos</div><div><b>${CATS.length}</b>categorias</div><div><b>${fabs.size}</b>fabricantes</div></div>
-      ${window.ESTOQUE_DATA ? `<p style="margin-top:10px;font-size:12px;opacity:.75">Estoque atualizado em ${esc(window.ESTOQUE_DATA)}</p>` : ''}
     </section>
     <div id="homeRes" hidden></div>
     <div id="homeBody">
     <div class="section-title"><h3>Categorias</h3></div>
     <div class="cats">${CATS.map(c => {
-      const n = BASE.filter(p => p.cat === c.id && (!soEstoque || disponivel(p))).length;
+      const n = BASE.filter(p => p.cat === c.id).length;
       const capa = c.capa || foto(BASE.find(p => p.cat === c.id && foto(p) && !foto(p).includes('catalogo-p')) || BASE.find(p => p.cat === c.id && foto(p)) || {});
       return `<a class="cat" href="#c/${c.id}" style="background-image:url('${esc(capa)}')">
         <span class="cat-arrow">${chevron}</span>
@@ -146,7 +128,7 @@ function viewInicio() {
   ligaBarra('heroQ', q => {
     const r = $('#homeRes'), b = $('#homeBody');
     if (!q.trim()) { r.hidden = true; b.hidden = false; return; }
-    const arr = BASE.filter(p => (!soEstoque || disponivel(p)) && casaNome(p, q));
+    const arr = BASE.filter(p => casaNome(p, q));
     r.innerHTML = `<div class="section-title"><h3>${arr.length} resultado${arr.length === 1 ? '' : 's'}</h3></div><div class="grid">${arr.map(card).join('') || '<div class="empty" style="grid-column:1/-1">Nada encontrado com esse nome ou marca.</div>'}</div>`;
     r.hidden = false; b.hidden = true;
   });
@@ -163,9 +145,9 @@ function viewLista(catId, extra) {
   if (!tipos.includes(filtros.tipo)) filtros.tipo = '';
   if (!fabs.includes(filtros.fab)) filtros.fab = '';
   const render = () => {
-    let arr = base.filter(p => (!soEstoque || disponivel(p)) && (!qLista.trim() || casaNome(p, qLista)) && (!filtros.tipo || p.tipo === filtros.tipo) && (!filtros.fab || p.fabricante === filtros.fab));
+    let arr = base.filter(p => (!qLista.trim() || casaNome(p, qLista)) && (!filtros.tipo || p.tipo === filtros.tipo) && (!filtros.fab || p.fabricante === filtros.fab));
     const o = filtros.ordem;
-    if (o !== 'vendas') arr.sort((a, b) => o === 'estoque' ? qtdDe(b) - qtdDe(a) : o === 'largura' ? (a.largura || 99) - (b.largura || 99) : o === 'fab' ? norm(a.fabricante).localeCompare(norm(b.fabricante)) || norm(a.nome).localeCompare(norm(b.nome)) : norm(a.nome).localeCompare(norm(b.nome)));
+    if (o !== 'vendas') arr.sort((a, b) => o === 'largura' ? (a.largura || 99) - (b.largura || 99) : o === 'fab' ? norm(a.fabricante).localeCompare(norm(b.fabricante)) || norm(a.nome).localeCompare(norm(b.nome)) : norm(a.nome).localeCompare(norm(b.nome)));
     $('#count').textContent = `${arr.length} ${arr.length === 1 ? 'produto' : 'produtos'}`;
     $('#grid').innerHTML = arr.length ? arr.map(card).join('') : '<div class="empty" style="grid-column:1/-1">Nenhum produto com esses filtros.</div>';
   };
@@ -177,16 +159,14 @@ function viewLista(catId, extra) {
       <span id="count"></span>
       <div style="display:flex;gap:8px;align-items:center">
         ${fabs.length > 1 ? `<select id="fabSel" aria-label="Fabricante"><option value="">Fabricante</option>${fabs.map(f => `<option ${f === filtros.fab ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>` : ''}
-        <select id="ordSel" aria-label="Ordenar"><option value="vendas">Mais vendidos</option><option value="estoque">Mais estoque</option><option value="nome">A–Z</option><option value="largura">Menor largura</option><option value="fab">Fabricante</option></select>
+        <select id="ordSel" aria-label="Ordenar"><option value="vendas">Mais vendidos</option><option value="nome">A–Z</option><option value="largura">Menor largura</option><option value="fab">Fabricante</option></select>
       </div>
     </div>
-    <label class="switch" style="margin-bottom:12px"><input type="checkbox" id="soEst" ${soEstoque ? 'checked' : ''}> Só o que tem em estoque</label>
     <div class="grid" id="grid"></div>`;
   ligaBarra('qLista', q => { qLista = q; render(); });
   $('#ordSel').value = filtros.ordem;
   $('#ordSel').onchange = e => { filtros.ordem = e.target.value; render(); };
   if ($('#fabSel')) $('#fabSel').onchange = e => { filtros.fab = e.target.value; render(); };
-  $('#soEst').onchange = e => { soEstoque = e.target.checked; store.set('bn-so-estoque', soEstoque); render(); };
   const tc = $('#tipoChips');
   if (tc) tc.onclick = e => {
     const b = e.target.closest('[data-tipo]'); if (!b) return;
@@ -202,12 +182,11 @@ function viewProduto(id) {
   if (!p) { location.hash = '#inicio'; return; }
   setTop({ title: p.nome, back: true }); setTab('');
   const fotos = p.fotos && p.fotos.length ? p.fotos : [];
-  const e = ESTOQUE[estoqueDe(p)];
   const on = lista.includes(p.id);
   const specs = [
     ['Tipo', p.tipo], ['Modelo', p.modelo], ['Fabricante', p.fabricante], ['Estrutura', p.estrutura], ['Código', p.codigo]
   ].filter(([, v]) => v);
-  const rel = BASE.filter(x => x.cat === p.cat && x.id !== p.id && disponivel(x)).slice(0, 10);
+  const rel = BASE.filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 10);
   main.innerHTML = `<div class="pdp">
     <div>
       <div class="gallery">
@@ -223,18 +202,18 @@ function viewProduto(id) {
         <h2 class="pdp-name">${esc(p.nome)}</h2>
         <div class="pdp-sub">${esc([p.tipo, p.tamanho, p.modelo].filter(Boolean).join(' · '))}</div>
         ${p.titulo ? `<div class="pdp-sub" style="font-size:12.5px;color:var(--ink-3);margin-top:4px">${esc(p.titulo)}</div>` : ''}
-        <div class="pdp-pills"><span class="pill ${e.cls}">${e.txt}${!estoqueLocal[p.id] && qtdDe(p) ? ' · ' + qtdDe(p) + ' un.' : ''}</span>${p.curva === 'A' ? '<span class="pill new">Mais vendido</span>' : ''}${p.novo ? '<span class="pill new">Novo no catálogo</span>' : ''}${p.flex ? '<span class="pill new">Montagem Flex</span>' : ''}</div>
+        <div class="pdp-pills">${p.curva === 'A' ? '<span class="pill new">Mais vendido</span>' : ''}${p.novo ? '<span class="pill new">Novo no catálogo</span>' : ''}${p.flex ? '<span class="pill new">Montagem Flex</span>' : ''}</div>
       </div>
       ${p.largura || p.altura || p.profundidade ? `<div class="dims">
         <div class="dim"><small>Largura</small><b>${m(p.largura) || '–'}</b> <span>m</span></div>
         <div class="dim"><small>Altura</small><b>${m(p.altura) || '–'}</b> <span>m</span></div>
         <div class="dim"><small>Profund.</small><b>${m(p.profundidade) || '–'}</b> <span>m</span></div>
       </div>` : ''}
-      ${p.pecas ? `<div class="block"><h4>Peças da cozinha <small style="font-weight:500;color:var(--ink-3);text-transform:none;letter-spacing:0">(estoque de ${esc(window.ESTOQUE_DATA || '')})</small></h4>${p.pecas.map(pc => `<div class="peca">
+      ${p.pecas ? `<div class="block"><h4>Peças da cozinha</h4>${p.pecas.map(pc => `<div class="peca">
           ${pc.foto ? `<img loading="lazy" src="${esc(pc.foto)}" alt="" data-zoom="${esc(pc.foto)}">` : '<span class="peca-sem"></span>'}
           <div class="peca-body"><div class="peca-nome">${esc(pc.nome)}</div>
-          ${pc.variantes.map(v => `<div class="peca-var">${swatch(v.cor)}<span>${esc(v.cor || 'Única')}</span><small>cód. ${esc(v.cod)}</small><b style="color:${v.est > 0 ? 'var(--ok)' : 'var(--red)'}">${v.est > 0 ? v.est + ' un.' : 'sem'}</b></div>`).join('')}</div>
-        </div>`).join('')}</div>` : (p.variantes || []).length ? `<div class="block"><h4>Cores e estoque <small style="font-weight:500;color:var(--ink-3);text-transform:none;letter-spacing:0">(${esc(window.ESTOQUE_DATA || '')})</small></h4><ul class="specs">${p.variantes.map(v => `<li style="align-items:center">${swatch(v.cor)}<b style="flex:1">${esc(v.cor || 'Única')}</b><span style="min-width:0;font-size:12px;color:var(--ink-3)">cód. ${esc(v.cod)}</span><b style="min-width:52px;text-align:right;color:${v.est > 0 ? 'var(--ok)' : 'var(--red)'}">${v.est > 0 ? v.est + ' un.' : 'sem'}</b></li>`).join('')}</ul></div>` : (p.cores || []).length ? `<div class="block"><h4>Cores disponíveis</h4><div class="colors">${p.cores.map(c => `<span class="color">${swatch(c)}${esc(c)}</span>`).join('')}</div></div>` : ''}
+          ${pc.variantes.map(v => `<div class="peca-var">${swatch(v.cor)}<span>${esc(v.cor || 'Única')}</span><small>cód. ${esc(v.cod)}</small></div>`).join('')}</div>
+        </div>`).join('')}</div>` : (p.variantes || []).length ? `<div class="block"><h4>Cores e códigos</h4><ul class="specs">${p.variantes.map(v => `<li style="align-items:center">${swatch(v.cor)}<b style="flex:1">${esc(v.cor || 'Única')}</b><span style="min-width:0;font-size:12px;color:var(--ink-3)">cód. ${esc(v.cod)}</span></li>`).join('')}</ul></div>` : (p.cores || []).length ? `<div class="block"><h4>Cores disponíveis</h4><div class="colors">${p.cores.map(c => `<span class="color">${swatch(c)}${esc(c)}</span>`).join('')}</div></div>` : ''}
       ${(p.itens || []).length ? `<div class="block"><h4>Destaques</h4><div class="feats">${p.itens.map(i => `<span class="feat">${esc(i)}</span>`).join('')}</div></div>` : ''}
       ${specs.length ? `<div class="block"><h4>Ficha técnica</h4><ul class="specs">${specs.map(([k, v]) => `<li><span>${k}</span><b>${esc(v)}</b></li>`).join('')}</ul></div>` : ''}
       ${p.obs ? `<div class="block"><h4>Observações</h4><div class="notes">${esc(p.obs)}</div></div>` : ''}
@@ -320,8 +299,7 @@ function viewCliente(modo) {
       ['', p => foto(p) ? `<img src="${esc(foto(p))}" alt="">` : ''],
       ['Produto', p => `<b>${esc(p.nome)}</b>`], ['Fabricante', p => esc(p.fabricante)], ['Tipo', p => esc(p.tipo)],
       ['Largura', p => m(p.largura) && m(p.largura) + ' m'], ['Altura', p => m(p.altura) && m(p.altura) + ' m'], ['Profund.', p => m(p.profundidade) && m(p.profundidade) + ' m'],
-      ['Estrutura', p => esc(p.estrutura)], ['Cores', p => esc((p.cores || []).join(', '))], ['Destaques', p => esc((p.itens || []).join(' • '))],
-      ['Estoque', p => ESTOQUE[estoqueDe(p)].txt]
+      ['Estrutura', p => esc(p.estrutura)], ['Cores', p => esc((p.cores || []).join(', '))], ['Destaques', p => esc((p.itens || []).join(' • '))]
     ];
     main.innerHTML = `<div class="compare"><table>${rows.map(([k, f]) => `<tr><th>${k}</th>${itens.map(p => `<td>${f(p) || '–'}</td>`).join('')}</tr>`).join('')}</table></div>
       <div class="list-actions"><a class="btn btn-outline" href="#lista">Voltar à lista</a><button class="btn btn-primary" id="shareAll">Enviar no WhatsApp</button></div>`;
@@ -344,44 +322,6 @@ function viewCliente(modo) {
   }
   $('#shareAll').onclick = () => compartilhar(itens);
 }
-
-// ---------- estoque ----------
-function viewEstoque() {
-  setTop({ title: 'Estoque' }); setTab('estoque');
-  const ajustes = Object.keys(estoqueLocal).length;
-  main.innerHTML = `
-    <div class="info">Marque aqui o que acabou ou chegou. As mudanças ficam salvas <b>neste celular</b>. Para enviar a todos os vendedores, toque em <b>Exportar</b> e mande o arquivo para quem atualiza o catálogo.</div>
-    <div class="toolbar"><input id="stkQ" type="search" placeholder="Filtrar…" style="flex:1;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px">
-      <button class="chip" id="stkExp">Exportar${ajustes ? ` (${ajustes})` : ''}</button></div>
-    <div id="stkList"></div>`;
-  const render = q => {
-    const nq = norm(q);
-    $('#stkList').innerHTML = CATS.map(c => {
-      const arr = BASE.filter(p => p.cat === c.id && (!nq || p._q.includes(nq)));
-      if (!arr.length) return '';
-      return `<div class="section-title"><h3>${esc(c.nome)}</h3></div>` + arr.map(p => `<div class="stock-row">
-        ${foto(p) ? `<img loading="lazy" src="${esc(foto(p))}" alt="">` : '<span style="width:44px"></span>'}
-        <div class="sr-name">${esc(p.nome)}<small>${esc(p.fabricante || '')}</small></div>
-        <select data-stk="${esc(p.id)}">${Object.entries(ESTOQUE).map(([k, v]) => `<option value="${k}" ${estoqueDe(p) === k ? 'selected' : ''}>${v.txt}</option>`).join('')}</select>
-      </div>`).join('');
-    }).join('');
-  };
-  render('');
-  $('#stkQ').oninput = e => render(e.target.value);
-  $('#stkList').onchange = e => {
-    const s = e.target.closest('[data-stk]'); if (!s) return;
-    const p = byId(s.dataset.stk);
-    if (s.value === (p.estoque || 'sim')) delete estoqueLocal[p.id]; else estoqueLocal[p.id] = s.value;
-    store.set('bn-estoque', estoqueLocal); toast('Estoque atualizado');
-  };
-  $('#stkExp').onclick = async () => {
-    const txt = JSON.stringify(estoqueLocal, null, 1);
-    const file = new File([txt], 'estoque-ajustes.json', { type: 'application/json' });
-    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
-  };
-}
-
 
 // favoritar direto no card
 document.addEventListener('click', e => {

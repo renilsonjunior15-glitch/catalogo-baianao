@@ -1,7 +1,7 @@
 {
   "name": "Catálogo Baianão — Móveis",
   "short_name": "Catálogo",
-  "description": "Catálogo de móveis em estoque para consulta rápida na hora da venda.",
+  "description": "Catálogo de móveis para consulta rápida na hora da venda.",
   "lang": "pt-BR",
   "start_url": "./index.html#inicio",
   "scope": "./",
