@@ -245,6 +245,7 @@ function viewProduto(id) {
   });
   $('#showBtn').onclick = () => fotos.length ? open() : toast('Produto sem foto');
   $('#favBtn').onclick = e => e.currentTarget.classList.toggle('on', toggleLista(p.id));
+  prepararFoto(p);
   $('#waBtn').onclick = () => compartilhar([p]);
   window.scrollTo(0, 0);
 }
@@ -252,22 +253,43 @@ function viewProduto(id) {
 function textoProduto(p) {
   return [`*${p.nome}*${p.fabricante ? ' – ' + p.fabricante : ''}`, p.tipo, dimsTxt(p) && `Medidas: ${dimsTxt(p)}`, (p.cores || []).length && `Cores: ${p.cores.join(', ')}`, (p.itens || []).length && p.itens.join(' • ')].filter(Boolean).join('\n');
 }
+const SITE = location.origin + location.pathname;
+// fotos já convertidas para JPG (o WhatsApp não aceita bem .webp) e preparadas antes do toque,
+// porque o celular cancela o "Compartilhar" se ele demorar para abrir.
+const fotoPronta = new Map(), fotoPrep = new Map();
+function prepararFoto(p) {
+  if (!foto(p) || fotoPrep.has(p.id)) return;
+  fotoPrep.set(p.id, (async () => {
+    const img = new Image();
+    await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = foto(p); });
+    const k = Math.min(1, 1280 / img.naturalWidth), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    if (b) fotoPronta.set(p.id, new File([b], p.id + '.jpg', { type: 'image/jpeg' }));
+  })().catch(() => {}));
+}
+const abrirWhats = txt => { location.href = 'https://wa.me/?text=' + encodeURIComponent(txt); };
 async function compartilhar(arr) {
-  const txt = 'Baianão Móveis e Eletro\n\n' + arr.map(textoProduto).join('\n\n');
+  const link = arr.length === 1 ? SITE + '#p/' + encodeURIComponent(arr[0].id) : SITE;
+  const txt = 'Baianão Móveis e Eletro\n\n' + arr.map(textoProduto).join('\n\n') + '\n\nVeja no catálogo: ' + link;
+  const files = arr.map(p => fotoPronta.get(p.id)).filter(Boolean);
   try {
-    // tenta enviar as fotos junto (Android/iOS)
-    if (navigator.canShare && arr.length <= 5) {
-      const files = [];
-      for (const p of arr) {
-        if (!foto(p)) continue;
-        const r = await fetch(foto(p)); const b = await r.blob();
-        files.push(new File([b], `${p.id}.${b.type.includes('png') ? 'png' : 'jpg'}`, { type: b.type }));
-      }
-      if (files.length && navigator.canShare({ files })) { await navigator.share({ files, text: txt }); return; }
-    }
+    if (files.length && navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text: txt }); return; }
     if (navigator.share) { await navigator.share({ text: txt }); return; }
-  } catch (e) { if (e && e.name === 'AbortError') return; }
-  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e2) { if (e2 && e2.name === 'AbortError') return; }
+  }
+  abrirWhats(txt);
+}
+// compartilhar o link do catálogo inteiro
+async function compartilharCatalogo() {
+  const txt = 'Catálogo de móveis Baianão: ' + SITE;
+  try { if (navigator.share) { await navigator.share({ title: 'Catálogo Baianão', text: 'Catálogo de móveis Baianão', url: SITE }); return; } }
+  catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(SITE); toast('Link copiado'); } catch {}
+  abrirWhats(txt);
 }
 
 // ---------- modo "mostrar ao cliente" ----------
@@ -320,6 +342,7 @@ function viewCliente(modo) {
     };
     $('#clearList').onclick = () => { lista = []; store.set('bn-lista', lista); updateBadge(); viewCliente(); };
   }
+  itens.slice(0, 5).forEach(prepararFoto);
   $('#shareAll').onclick = () => compartilhar(itens);
 }
 
@@ -332,6 +355,12 @@ document.addEventListener('click', e => {
 
 $('#backBtn').onclick = () => history.length > 1 ? history.back() : (location.hash = '#inicio');
 $('#listBtn').onclick = () => { location.hash = '#lista'; };
+$('#shareBtn').onclick = compartilharCatalogo;
+// Início: sempre volta para a tela inicial (mesmo já estando nela, limpa a pesquisa)
+const irInicio = e => { if (e) e.preventDefault(); qLista = ''; if (location.hash === '#inicio') route(); else location.hash = '#inicio'; };
+$('#homeBtn').onclick = irInicio;
+$('#brand').onclick = irInicio;
+document.querySelector('.tabbar [data-tab="inicio"]').onclick = irInicio;
 
 // ---------- rotas ----------
 function route() {
@@ -345,6 +374,7 @@ function route() {
   else if (a === 'p') viewProduto(b);
   else if (a === 'lista') viewCliente(b);
   else viewInicio();
+  $('#homeBtn').hidden = a === 'inicio' || !h || h === 'inicio';
   if (a !== 'p') window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
