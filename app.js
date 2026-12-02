@@ -54,7 +54,7 @@ const foto = p => (p.fotos && p.fotos[0]) || '';
 BASE.forEach(p => {
   const v = p.variantes || [];
   const comEst = v.filter(x => x.est > 0);
-  p.cores = p.cores || (comEst.length ? comEst : v).map(x => x.cor).filter(Boolean);
+  p.cores = p.cores || [...new Set((comEst.length ? comEst : v).map(x => x.cor).filter(Boolean))];
 });
 const busca = p => norm([p.nome, p.titulo, p.fabricante, p.tipo, p.tamanho, catDe(p.cat).nome, (p.cores || []).join(' '), p.estrutura, (p.itens || []).join(' '), p.modelo, (p.variantes || []).map(v => v.cod).join(' ')].join(' '));
 BASE.forEach(p => { p._q = busca(p); p._n = norm([p.nome, p.titulo, p.fabricante].join(' ')); });
@@ -230,7 +230,11 @@ function viewProduto(id) {
         <div class="dim"><small>Altura</small><b>${m(p.altura) || '–'}</b> <span>m</span></div>
         <div class="dim"><small>Profund.</small><b>${m(p.profundidade) || '–'}</b> <span>m</span></div>
       </div>` : ''}
-      ${(p.variantes || []).length ? `<div class="block"><h4>Cores e estoque <small style="font-weight:500;color:var(--ink-3);text-transform:none;letter-spacing:0">(${esc(window.ESTOQUE_DATA || '')})</small></h4><ul class="specs">${p.variantes.map(v => `<li style="align-items:center">${swatch(v.cor)}<b style="flex:1">${esc(v.cor || 'Única')}</b><span style="min-width:0;font-size:12px;color:var(--ink-3)">cód. ${esc(v.cod)}</span><b style="min-width:52px;text-align:right;color:${v.est > 0 ? 'var(--ok)' : 'var(--red)'}">${v.est > 0 ? v.est + ' un.' : 'sem'}</b></li>`).join('')}</ul></div>` : (p.cores || []).length ? `<div class="block"><h4>Cores disponíveis</h4><div class="colors">${p.cores.map(c => `<span class="color">${swatch(c)}${esc(c)}</span>`).join('')}</div></div>` : ''}
+      ${p.pecas ? `<div class="block"><h4>Peças da cozinha <small style="font-weight:500;color:var(--ink-3);text-transform:none;letter-spacing:0">(estoque de ${esc(window.ESTOQUE_DATA || '')})</small></h4>${p.pecas.map(pc => `<div class="peca">
+          ${pc.foto ? `<img loading="lazy" src="${esc(pc.foto)}" alt="" data-zoom="${esc(pc.foto)}">` : '<span class="peca-sem"></span>'}
+          <div class="peca-body"><div class="peca-nome">${esc(pc.nome)}</div>
+          ${pc.variantes.map(v => `<div class="peca-var">${swatch(v.cor)}<span>${esc(v.cor || 'Única')}</span><small>cód. ${esc(v.cod)}</small><b style="color:${v.est > 0 ? 'var(--ok)' : 'var(--red)'}">${v.est > 0 ? v.est + ' un.' : 'sem'}</b></div>`).join('')}</div>
+        </div>`).join('')}</div>` : (p.variantes || []).length ? `<div class="block"><h4>Cores e estoque <small style="font-weight:500;color:var(--ink-3);text-transform:none;letter-spacing:0">(${esc(window.ESTOQUE_DATA || '')})</small></h4><ul class="specs">${p.variantes.map(v => `<li style="align-items:center">${swatch(v.cor)}<b style="flex:1">${esc(v.cor || 'Única')}</b><span style="min-width:0;font-size:12px;color:var(--ink-3)">cód. ${esc(v.cod)}</span><b style="min-width:52px;text-align:right;color:${v.est > 0 ? 'var(--ok)' : 'var(--red)'}">${v.est > 0 ? v.est + ' un.' : 'sem'}</b></li>`).join('')}</ul></div>` : (p.cores || []).length ? `<div class="block"><h4>Cores disponíveis</h4><div class="colors">${p.cores.map(c => `<span class="color">${swatch(c)}${esc(c)}</span>`).join('')}</div></div>` : ''}
       ${(p.itens || []).length ? `<div class="block"><h4>Destaques</h4><div class="feats">${p.itens.map(i => `<span class="feat">${esc(i)}</span>`).join('')}</div></div>` : ''}
       ${specs.length ? `<div class="block"><h4>Ficha técnica</h4><ul class="specs">${specs.map(([k, v]) => `<li><span>${k}</span><b>${esc(v)}</b></li>`).join('')}</ul></div>` : ''}
       ${p.obs ? `<div class="block"><h4>Observações</h4><div class="notes">${esc(p.obs)}</div></div>` : ''}
@@ -255,6 +259,11 @@ function viewProduto(id) {
   const open = () => openViewer(p, Math.round(track.scrollLeft / track.clientWidth) || 0);
   if ($('#gExpand')) $('#gExpand').onclick = open;
   track.onclick = e => { if (e.target.tagName === 'IMG') open(); };
+  // tocar na foto de uma peça abre ela grande
+  main.querySelectorAll('[data-zoom]').forEach(img => img.onclick = () => {
+    const i = fotos.indexOf(img.dataset.zoom);
+    if (i >= 0) openViewer(p, i); else openViewer({ ...p, fotos: [img.dataset.zoom] }, 0);
+  });
   $('#showBtn').onclick = () => fotos.length ? open() : toast('Produto sem foto');
   $('#favBtn').onclick = e => e.currentTarget.classList.toggle('on', toggleLista(p.id));
   $('#waBtn').onclick = () => compartilhar([p]);
