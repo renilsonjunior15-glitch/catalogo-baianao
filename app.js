@@ -382,5 +382,21 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#viewer'
 updateBadge();
 route();
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Atualização automática: quando sai versão nova no site, o app de todo mundo se atualiza sozinho
+// (ao abrir, ao voltar para o app e a cada 30 min), sem precisar fechar.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const tinhaVersao = !!navigator.serviceWorker.controller;
+  let recarregando = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!tinhaVersao || recarregando) return;
+    recarregando = true;
+    if ($('#viewer').hidden) location.reload();
+    else toast('Catálogo atualizado — feche a tela cheia para ver');
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const checar = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checar(); });
+    setInterval(checar, 30 * 60 * 1000);
+  }).catch(() => {});
+}
 })();
