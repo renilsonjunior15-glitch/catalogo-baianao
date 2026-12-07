@@ -209,11 +209,12 @@ function viewProduto(id) {
         <div class="dim"><small>Altura</small><b>${m(p.altura) || '–'}</b> <span>m</span></div>
         <div class="dim"><small>Profund.</small><b>${m(p.profundidade) || '–'}</b> <span>m</span></div>
       </div>` : ''}
-      ${p.pecas ? `<div class="block"><h4>Peças da cozinha</h4>${p.pecas.map(pc => `<div class="peca">
+      ${p.pecas ? `<div class="block"><h4>${p.cat === 'cozinha' || /cozinha/i.test(p.tipo || '') ? 'Peças da cozinha' : 'Itens do conjunto'}</h4>${p.pecas.map(pc => `<div class="peca">
           ${pc.foto ? `<img loading="lazy" src="${esc(pc.foto)}" alt="" data-zoom="${esc(pc.foto)}">` : '<span class="peca-sem"></span>'}
-          <div class="peca-body"><div class="peca-nome">${esc(pc.nome)}</div>
+          <div class="peca-body"><div class="peca-nome">${pc.id ? `<a href="#p/${encodeURIComponent(pc.id)}">${esc(pc.nome)} ›</a>` : esc(pc.nome)}</div>
           ${pc.variantes.map(v => `<div class="peca-var">${swatch(v.cor)}<span>${esc(v.cor || 'Única')}</span><small>cód. ${esc(v.cod)}</small></div>`).join('')}</div>
         </div>`).join('')}</div>` : (p.variantes || []).length ? `<div class="block"><h4>Cores e códigos</h4><ul class="specs">${p.variantes.map(v => `<li style="align-items:center">${swatch(v.cor)}<b style="flex:1">${esc(v.cor || 'Única')}</b><span style="min-width:0;font-size:12px;color:var(--ink-3)">cód. ${esc(v.cod)}</span></li>`).join('')}</ul></div>` : (p.cores || []).length ? `<div class="block"><h4>Cores disponíveis</h4><div class="colors">${p.cores.map(c => `<span class="color">${swatch(c)}${esc(c)}</span>`).join('')}</div></div>` : ''}
+      ${(() => { const cj = BASE.filter(x => x.conjunto && x.id !== p.id && (x.pecas || []).some(pc => pc.id === p.id)); return cj.length ? `<div class="block"><h4>Conjunto com cadeiras</h4><div class="hscroll">${cj.map(card).join('')}</div></div>` : ''; })()}
       ${(p.itens || []).length ? `<div class="block"><h4>Destaques</h4><div class="feats">${p.itens.map(i => `<span class="feat">${esc(i)}</span>`).join('')}</div></div>` : ''}
       ${specs.length ? `<div class="block"><h4>Ficha técnica</h4><ul class="specs">${specs.map(([k, v]) => `<li><span>${k}</span><b>${esc(v)}</b></li>`).join('')}</ul></div>` : ''}
       ${p.obs ? `<div class="block"><h4>Observações</h4><div class="notes">${esc(p.obs)}</div></div>` : ''}
