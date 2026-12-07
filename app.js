@@ -52,6 +52,9 @@ function ligaBarra(id, onq) {
   c.onclick = () => { i.value = ''; c.hidden = true; onq(''); i.focus(); };
 }
 let qLista = '';
+// Conjuntos completos primeiro: mesa com cadeiras e cozinha modulada; depois cozinhas compactas; depois peças avulsas
+const prioridade = p => p.conjunto || /mesa com cadeiras|conjunto bistr|cozinha modulada/i.test(p.tipo || '') ? 0 : /cozinha compacta/i.test(p.tipo || '') ? 1 : 2;
+const conjuntosPrimeiro = arr => arr.map((p, i) => [p, i]).sort((a, b) => prioridade(a[0]) - prioridade(b[0]) || a[1] - b[1]).map(x => x[0]);
 
 let toastT;
 function toast(msg) {
@@ -128,7 +131,7 @@ function viewInicio() {
   ligaBarra('heroQ', q => {
     const r = $('#homeRes'), b = $('#homeBody');
     if (!q.trim()) { r.hidden = true; b.hidden = false; return; }
-    const arr = BASE.filter(p => casaNome(p, q));
+    const arr = conjuntosPrimeiro(BASE.filter(p => casaNome(p, q)));
     r.innerHTML = `<div class="section-title"><h3>${arr.length} resultado${arr.length === 1 ? '' : 's'}</h3></div><div class="grid">${arr.map(card).join('') || '<div class="empty" style="grid-column:1/-1">Nada encontrado com esse nome ou marca.</div>'}</div>`;
     r.hidden = false; b.hidden = true;
   });
@@ -148,6 +151,7 @@ function viewLista(catId, extra) {
     let arr = base.filter(p => (!qLista.trim() || casaNome(p, qLista)) && (!filtros.tipo || p.tipo === filtros.tipo) && (!filtros.fab || p.fabricante === filtros.fab));
     const o = filtros.ordem;
     if (o !== 'vendas') arr.sort((a, b) => o === 'largura' ? (a.largura || 99) - (b.largura || 99) : o === 'fab' ? norm(a.fabricante).localeCompare(norm(b.fabricante)) || norm(a.nome).localeCompare(norm(b.nome)) : norm(a.nome).localeCompare(norm(b.nome)));
+    arr = conjuntosPrimeiro(arr);
     $('#count').textContent = `${arr.length} ${arr.length === 1 ? 'produto' : 'produtos'}`;
     $('#grid').innerHTML = arr.length ? arr.map(card).join('') : '<div class="empty" style="grid-column:1/-1">Nenhum produto com esses filtros.</div>';
   };
