@@ -194,7 +194,7 @@ function viewProduto(id) {
   main.innerHTML = `<div class="pdp">
     <div>
       <div class="gallery">
-        <div class="gallery-track" id="gTrack">${fotos.length ? fotos.map(f => `<img src="${esc(f)}" alt="${esc(p.nome)}">`).join('') : '<div class="empty" style="flex:0 0 100%">Sem foto</div>'}</div>
+        <div class="gallery-track" id="gTrack">${fotos.length ? fotos.map((f, i) => `<img ${i ? 'loading="lazy" ' : ''}src="${esc(f)}" alt="${esc(p.nome)}">`).join('') : '<div class="empty" style="flex:0 0 100%">Sem foto</div>'}</div>
         ${fotos.length > 1 ? `<div class="gallery-dots" id="gDots">${fotos.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
         ${fotos.length ? `<button class="gallery-expand" id="gExpand" aria-label="Mostrar ao cliente"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ''}
       </div>
@@ -350,6 +350,22 @@ function viewCliente(modo) {
   itens.slice(0, 5).forEach(prepararFoto);
   $('#shareAll').onclick = () => compartilhar(itens);
 }
+
+// ---------- foto que falhou (sinal fraco): tenta de novo sozinha ----------
+const SEM_SINAL = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eef0f6"/><text x="100" y="96" font-family="sans-serif" font-size="13" fill="#6b7085" text-anchor="middle">Foto não carregou</text><text x="100" y="116" font-family="sans-serif" font-size="11" fill="#6b7085" text-anchor="middle">Verifique a internet</text></svg>');
+const recarregar = (img, n) => { if (img.isConnected) img.src = img.dataset.orig + '?r=' + n + '-' + Date.now(); };
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || img.src.startsWith('data:')) return;
+  if (!img.dataset.orig) img.dataset.orig = img.getAttribute('src').split('?')[0];
+  const n = +(img.dataset.tent || 0) + 1; img.dataset.tent = n;
+  if (n <= 3) setTimeout(() => recarregar(img, n), [800, 2500, 6000][n - 1]);
+  else { img.dataset.falhou = '1'; img.src = SEM_SINAL; }
+}, true);
+// quando a internet volta (ou o vendedor volta ao app), busca de novo as que faltaram
+const tentarFalhas = () => document.querySelectorAll('img[data-falhou]').forEach(img => { delete img.dataset.falhou; img.dataset.tent = 0; recarregar(img, 0); });
+window.addEventListener('online', tentarFalhas);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tentarFalhas(); });
 
 // favoritar direto no card
 document.addEventListener('click', e => {
