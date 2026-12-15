@@ -1,16 +1,25 @@
 // Service worker: deixa o catálogo funcionando offline (inclusive as fotos já vistas).
-const VERSION = 'catalogo-v15';
+const VERSION = 'catalogo-v16';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const IMGS = 'catalogo-img';
 
+// A memória do aparelho (caches) pode travar ou ser apagada por outro app do mesmo endereço.
+// Nada aqui pode depender dela: toda espera tem limite, e sem ela o catálogo funciona direto da internet.
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const limite = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), espera(ms)]);
+const abrir = nome => limite(caches.open(nome), 1500);
+const buscar = (cache, req, op) => cache ? limite(cache.match(req, op), 1500) : null;
+const guardar = (cache, req, res) => { if (cache) cache.put(req, res).catch(() => {}); };
+
+let haviaVelha = false;
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  haviaVelha = !!self.registration.active;
+  e.waitUntil(limite(caches.open(VERSION).then(c => c.addAll(SHELL)), 10000).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  let haviaVelha = false;
-  e.waitUntil(caches.keys().then(keys => Promise.all(
+  e.waitUntil(limite(caches.keys().then(keys => Promise.all(
     keys.filter(k => k.startsWith('catalogo-v') && k !== VERSION).map(k => { haviaVelha = true; return caches.delete(k); })
-  )).then(() => self.clients.claim()).then(() => { if (haviaVelha) atualizarJanelas().catch(() => {}); }));
+  )), 3000).then(() => self.clients.claim()).then(() => { if (haviaVelha) atualizarJanelas().catch(() => {}); }));
 });
 // Janela aberta com versão antiga não se atualiza sozinha: pergunta a versão e recarrega a que não responder certo.
 async function atualizarJanelas() {
@@ -21,16 +30,15 @@ async function atualizarJanelas() {
   }
 }
 async function cacheFirst(req, name) {
-  const cache = await caches.open(name);
-  const hit = await cache.match(req);
+  const cache = await abrir(name);
+  const hit = await buscar(cache, req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
+  if (res.ok || res.type === 'opaque') guardar(cache, req, res.clone());
   return res;
 }
 // Fotos: usa a cópia salva; se não tiver, baixa do site. Se o site falhar ou passar de 3 s, busca a mesma foto nos servidores reserva.
 const RESERVAS = ['https://cdn.jsdelivr.net/gh/renilsonjunior15-glitch/catalogo-baianao@main/', 'https://raw.githubusercontent.com/renilsonjunior15-glitch/catalogo-baianao/main/'];
-const espera = ms => new Promise(r => setTimeout(r, ms));
 async function baixarFoto(url, op = {}) {
   const res = await fetch(url, { ...op, signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
   if (!res.ok) throw new Error('status ' + res.status);
@@ -40,8 +48,8 @@ async function baixarFoto(url, op = {}) {
 }
 async function foto(e) {
   const url = e.request.url.split('?')[0]; // "?r=" é só nova tentativa: guarda sempre com o nome original
-  const cache = await Promise.race([caches.open(IMGS).catch(() => null), espera(2000)]);
-  const hit = cache && await Promise.race([cache.match(url).catch(() => null), espera(2000)]); // memória do aparelho travada não pode travar a foto
+  const cache = await abrir(IMGS);
+  const hit = await buscar(cache, url);
   if (hit) return hit;
   let pronto = false;
   const site = baixarFoto(url).then(r => { pronto = true; return r; });
@@ -50,18 +58,18 @@ async function foto(e) {
   let res;
   try { res = await Promise.any([site, reserva]); }
   catch { await espera(1000); res = await baixarFoto(url, { cache: 'reload' }); }
-  if (cache) cache.put(url, res.clone()).catch(() => {}); // aparelho sem espaço não pode impedir a foto de abrir
+  guardar(cache, url, res.clone());
   return res;
 }
 // Rede primeiro: com internet, sempre pega a versão nova; sem internet, usa a cópia salva.
 async function shellFirst(req) {
-  const cache = await caches.open(VERSION);
   try {
     const res = await fetch(req, { cache: 'no-cache' });
-    if (res.ok) cache.put(req, res.clone());
+    if (res.ok) { const copia = res.clone(); abrir(VERSION).then(c => guardar(c, req, copia)); }
     return res;
   } catch {
-    return (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+    const cache = await abrir(VERSION);
+    return (await buscar(cache, req, { ignoreSearch: true })) || (req.mode === 'navigate' && await buscar(cache, 'index.html')) || Response.error();
   }
 }
 self.addEventListener('fetch', e => {
