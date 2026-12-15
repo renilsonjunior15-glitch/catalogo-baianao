@@ -351,21 +351,47 @@ function viewCliente(modo) {
   $('#shareAll').onclick = () => compartilhar(itens);
 }
 
-// ---------- foto que falhou (sinal fraco): tenta de novo sozinha ----------
-const SEM_SINAL = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eef0f6"/><text x="100" y="96" font-family="sans-serif" font-size="13" fill="#6b7085" text-anchor="middle">Foto não carregou</text><text x="100" y="116" font-family="sans-serif" font-size="11" fill="#6b7085" text-anchor="middle">Verifique a internet</text></svg>');
-const recarregar = (img, n) => { if (img.isConnected) img.src = img.dataset.orig + '?r=' + n + '-' + Date.now(); };
+// ---------- foto que falhou: mostra "Carregando" e continua tentando até abrir ----------
+const RESERVAS = ['https://cdn.jsdelivr.net/gh/renilsonjunior15-glitch/catalogo-baianao@main/', 'https://raw.githubusercontent.com/renilsonjunior15-glitch/catalogo-baianao/main/'];
+const aviso = t => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eef0f6"/><text x="100" y="105" font-family="sans-serif" font-size="15" fill="#6b7085" text-anchor="middle">' + t + '</text></svg>');
+const CARREGANDO = aviso('Carregando foto…'), SEM_NET = aviso('Sem internet');
+const tentar = img => {
+  clearTimeout(img._t);
+  if (!img.isConnected || !img.dataset.orig) return;
+  const n = +img.dataset.tent;
+  img.src = n % 3 ? RESERVAS[n % 3 - 1] + img.dataset.orig : img.dataset.orig + '?r=' + Date.now(); // alterna servidores reserva e site
+};
 document.addEventListener('error', e => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || img.src.startsWith('data:')) return;
   if (!img.dataset.orig) img.dataset.orig = img.getAttribute('src').split('?')[0];
   const n = +(img.dataset.tent || 0) + 1; img.dataset.tent = n;
-  if (n <= 3) setTimeout(() => recarregar(img, n), [800, 2500, 6000][n - 1]);
-  else { img.dataset.falhou = '1'; img.src = SEM_SINAL; }
+  img.src = navigator.onLine ? CARREGANDO : SEM_NET;
+  img._t = setTimeout(() => tentar(img), [500, 1500, 4000, 10000][n - 1] || 20000);
 }, true);
-// quando a internet volta (ou o vendedor volta ao app), busca de novo as que faltaram
-const tentarFalhas = () => document.querySelectorAll('img[data-falhou]').forEach(img => { delete img.dataset.falhou; img.dataset.tent = 0; recarregar(img, 0); });
-window.addEventListener('online', tentarFalhas);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tentarFalhas(); });
+document.addEventListener('load', e => {
+  const img = e.target;
+  if (img instanceof HTMLImageElement && img.dataset.orig && !img.src.startsWith('data:')) { clearTimeout(img._t); delete img.dataset.orig; delete img.dataset.tent; }
+}, true);
+// a internet voltou (ou o vendedor voltou ao app): tenta na hora as que faltam
+const tentarFaltantes = () => document.querySelectorAll('img[data-orig]').forEach(tentar);
+window.addEventListener('online', tentarFaltantes);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tentarFaltantes(); });
+
+// ---------- guarda todas as fotos no aparelho aos poucos (computador ou Wi-Fi; nunca nos dados móveis) ----------
+async function guardarFotos() {
+  const con = navigator.connection || {};
+  const celular = matchMedia('(pointer: coarse)').matches;
+  if (!window.caches || !navigator.serviceWorker?.controller || !navigator.onLine || con.saveData || con.type === 'cellular' || (celular && con.type !== 'wifi')) return;
+  const tem = new Set((await (await caches.open('catalogo-img')).keys()).map(k => k.url));
+  const fila = [...new Set([...BASE.map(p => (p.fotos || [])[0]), ...BASE.flatMap(p => [...(p.fotos || []), ...(p.pecas || []).map(c => c.foto)])])]
+    .filter(f => f && !tem.has(new URL(f, location.href).href));
+  let falhas = 0;
+  await Promise.all([0, 1, 2].map(async () => {
+    while (fila.length && falhas < 6) { try { const r = await fetch(fila.shift()); if (!r.ok) throw 0; await r.blob(); falhas = 0; } catch { falhas++; } }
+  }));
+}
+setTimeout(() => guardarFotos().catch(() => {}), 6000);
 
 // favoritar direto no card
 document.addEventListener('click', e => {
