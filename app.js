@@ -355,23 +355,41 @@ function viewCliente(modo) {
 const RESERVAS = ['https://cdn.jsdelivr.net/gh/renilsonjunior15-glitch/catalogo-baianao@main/', 'https://raw.githubusercontent.com/renilsonjunior15-glitch/catalogo-baianao/main/'];
 const aviso = t => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#eef0f6"/><text x="100" y="105" font-family="sans-serif" font-size="15" fill="#6b7085" text-anchor="middle">' + t + '</text></svg>');
 const CARREGANDO = aviso('Carregando foto…'), SEM_NET = aviso('Sem internet');
-const tentar = img => {
+const tentar = async img => {
   clearTimeout(img._t);
   if (!img.isConnected || !img.dataset.orig) return;
   const n = +img.dataset.tent;
+  img._ini = Date.now();
+  if (n === 1 && window.caches) { // primeiro a cópia guardada no aparelho, lida direto
+    const b = await Promise.race([caches.open('catalogo-img').then(c => c.match(img.dataset.orig)).then(r => r && r.blob()).catch(() => null), new Promise(r => setTimeout(r, 1500))]);
+    if (b && b.size) { img.src = URL.createObjectURL(b); return; }
+  }
   img.src = n % 3 ? RESERVAS[n % 3 - 1] + img.dataset.orig : img.dataset.orig + '?r=' + Date.now(); // alterna servidores reserva e site
 };
-document.addEventListener('error', e => {
-  const img = e.target;
-  if (!(img instanceof HTMLImageElement) || img.src.startsWith('data:')) return;
+const falhou = img => {
+  clearTimeout(img._t);
   if (!img.dataset.orig) img.dataset.orig = img.getAttribute('src').split('?')[0];
   const n = +(img.dataset.tent || 0) + 1; img.dataset.tent = n;
   img.src = navigator.onLine ? CARREGANDO : SEM_NET;
-  img._t = setTimeout(() => tentar(img), [500, 1500, 4000, 10000][n - 1] || 20000);
+  img._t = setTimeout(() => tentar(img), [50, 800, 3000, 8000][n - 1] || 15000);
+};
+document.addEventListener('error', e => {
+  if (e.target instanceof HTMLImageElement && !e.target.src.startsWith('data:')) falhou(e.target);
 }, true);
+// foto travada (nem abre nem dá erro): depois de 6 s na tela conta como falha
+setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  document.querySelectorAll('img').forEach(img => {
+    if (img.naturalWidth || img.complete || img.src.startsWith('data:')) { if (img.naturalWidth) img._ini = 0; return; }
+    const r = img.getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return;
+    if (!img._ini) img._ini = Date.now();
+    else if (Date.now() - img._ini > 6000) { img._ini = 0; falhou(img); }
+  });
+}, 1000);
 document.addEventListener('load', e => {
   const img = e.target;
-  if (img instanceof HTMLImageElement && img.dataset.orig && !img.src.startsWith('data:')) { clearTimeout(img._t); delete img.dataset.orig; delete img.dataset.tent; }
+  if (img instanceof HTMLImageElement && img.dataset.orig && !img.src.startsWith('data:')) { clearTimeout(img._t); img._ini = 0; if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); delete img.dataset.orig; delete img.dataset.tent; }
 }, true);
 // a internet voltou (ou o vendedor voltou ao app): tenta na hora as que faltam
 const tentarFaltantes = () => document.querySelectorAll('img[data-orig]').forEach(tentar);
@@ -432,6 +450,10 @@ route();
 // Atualização automática: quando sai versão nova no site, o app de todo mundo se atualiza sozinho
 // (ao abrir, ao voltar para o app e a cada 30 min), sem precisar fechar.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // o service worker novo pergunta se esta janela sabe se atualizar; sem resposta, ele mesmo recarrega
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data === 'versao-nova' && e.ports[0]) e.ports[0].postMessage(tinhaVersao || recarregando ? 'cuido' : 'nao');
+  });
   const tinhaVersao = !!navigator.serviceWorker.controller;
   let recarregando = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {

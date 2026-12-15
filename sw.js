@@ -1,5 +1,5 @@
 // Service worker: deixa o catálogo funcionando offline (inclusive as fotos já vistas).
-const VERSION = 'catalogo-v14';
+const VERSION = 'catalogo-v15';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const IMGS = 'catalogo-img';
 
@@ -7,10 +7,19 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
+  let haviaVelha = false;
   e.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(k => k.startsWith('catalogo-v') && k !== VERSION).map(k => caches.delete(k))
-  )).then(() => self.clients.claim()));
+    keys.filter(k => k.startsWith('catalogo-v') && k !== VERSION).map(k => { haviaVelha = true; return caches.delete(k); })
+  )).then(() => self.clients.claim()).then(() => { if (haviaVelha) atualizarJanelas().catch(() => {}); }));
 });
+// Janela aberta com versão antiga não se atualiza sozinha: pergunta a versão e recarrega a que não responder certo.
+async function atualizarJanelas() {
+  for (const c of await self.clients.matchAll({ type: 'window' })) {
+    const canal = new MessageChannel();
+    const ok = await new Promise(r => { canal.port1.onmessage = e => r(e.data === 'cuido'); c.postMessage('versao-nova', [canal.port2]); setTimeout(() => r(false), 1500); });
+    if (!ok) await c.navigate(c.url).catch(() => {});
+  }
+}
 async function cacheFirst(req, name) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
@@ -31,8 +40,8 @@ async function baixarFoto(url, op = {}) {
 }
 async function foto(e) {
   const url = e.request.url.split('?')[0]; // "?r=" é só nova tentativa: guarda sempre com o nome original
-  const cache = await caches.open(IMGS).catch(() => null);
-  const hit = cache && await cache.match(url).catch(() => null);
+  const cache = await Promise.race([caches.open(IMGS).catch(() => null), espera(2000)]);
+  const hit = cache && await Promise.race([cache.match(url).catch(() => null), espera(2000)]); // memória do aparelho travada não pode travar a foto
   if (hit) return hit;
   let pronto = false;
   const site = baixarFoto(url).then(r => { pronto = true; return r; });
