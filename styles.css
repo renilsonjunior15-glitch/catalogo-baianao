@@ -178,6 +178,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 16px; }
 .thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
 .thumbs img { width: 60px; height: 60px; object-fit: cover; border-radius: 10px; border: 2px solid transparent; background: #fff; flex: none; }
 .thumbs img.on { border-color: var(--navy-2); }
+.thumbs img:not(.ok) { display: none; }
+.thumbs:not(:has(img.ok ~ img.ok)) { display: none; }
 
 .pdp-head { margin: 16px 2px 4px; }
 .pdp-brand { font-size: 12px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .6px; }

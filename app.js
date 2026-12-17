@@ -389,6 +389,8 @@ setInterval(() => {
 }, 1000);
 document.addEventListener('load', e => {
   const img = e.target;
+  // foto que abriu de verdade aparece; as miniaturas que não abriram ficam escondidas
+  if (img instanceof HTMLImageElement && !img.src.startsWith('data:')) img.classList.add('ok');
   if (img instanceof HTMLImageElement && img.dataset.orig && !img.src.startsWith('data:')) { clearTimeout(img._t); img._ini = 0; if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); delete img.dataset.orig; delete img.dataset.tent; }
 }, true);
 // a internet voltou (ou o vendedor voltou ao app): tenta na hora as que faltam
