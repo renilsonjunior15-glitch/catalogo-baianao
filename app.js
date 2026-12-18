@@ -471,16 +471,3 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   }).catch(() => {});
 }
 })();
-// DIAG-TEMP: teste de fotos no modo app (remover)
-setTimeout(async () => {
-  const F = ['img/amb-cozinha-allure-2.webp', 'img/s-chatgpt-image-5-de-jan-de-2026-16-34-13.webp', 'img/s-chatgpt-image-5-de-jan-de-2026-17-42-58.webp', 'img/s-chatgpt-image-5-de-jan-de-2026-15-45-28.webp'];
-  const r = [];
-  const ctl = navigator.serviceWorker && navigator.serviceWorker.controller ? 'SW' : 'semSW';
-  for (const f of F) {
-    const t = Date.now();
-    const x = await Promise.race([new Promise(ok => { const i = new Image(); i.onload = () => ok('ok' + i.naturalWidth); i.onerror = () => ok('erro'); i.src = f; }), new Promise(ok => setTimeout(() => ok('trava'), 15000))]);
-    r.push(x + '/' + (Date.now() - t));
-  }
-  const imgs = [...document.images]; const ok = imgs.filter(i => i.complete && i.naturalWidth).length;
-  document.title = 'DIAG ' + ['standalone','minimal-ui','browser','window-controls-overlay','tabbed'].find(m => matchMedia('(display-mode: ' + m + ')').matches) + ' ' + ctl + ' ' + r.join(' ') + ' pag ' + ok + '/' + imgs.length + ' v' + (document.querySelector('style,link[href*=styles]') ? '' : '') + (getComputedStyle(document.body).getPropertyValue('--navy-2') ? 'css' : '');
-}, 4000);
