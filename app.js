@@ -16,6 +16,7 @@ let lista = store.get('bn-lista', []);          // lista do cliente (ids)
 
 // ---------- cores ----------
 const CORES = [
+  [/avena/i, "#cdb79c"], [/grafito|chumbo/i, "#4a4b50"],
   [/off ?white|offwhite/i, '#efe9dc'], [/branco|white/i, '#ffffff'], [/preto|black/i, '#1d1d1f'],
   [/freij[oó]/i, '#b98a5a'], [/am[eê]nd/i, '#d9bb8f'], [/cinam/i, '#a8774a'], [/nature/i, '#c8a274'],
   [/rosa|pink/i, '#f2b3c4'], [/imbuia/i, '#5a3b26'], [/carvalho|oak/i, '#b5895a'], [/caf[eé]/i, '#5b3a29'],
@@ -34,6 +35,7 @@ const swatch = nome => {
 // ---------- utilidades ----------
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const chaveCor = s => norm(s).replace(/[^a-z]/g, '');
 const m = v => v ? String(v).replace('.', ',') : '';
 const dimsTxt = p => [p.largura && `L ${m(p.largura)}`, p.altura && `A ${m(p.altura)}`, p.profundidade && `P ${m(p.profundidade)}`].filter(Boolean).join(' × ') + (p.largura || p.altura ? ' m' : '');
 const catDe = id => CATS.find(c => c.id === id) || { nome: id };
@@ -185,20 +187,25 @@ function viewProduto(id) {
   const p = byId(id);
   if (!p) { location.hash = '#inicio'; return; }
   setTop({ title: p.nome, back: true }); setTab('');
-  const fotos = p.fotos && p.fotos.length ? p.fotos : [];
+  let fotos = p.fotos && p.fotos.length ? p.fotos : [];
+  const coresFoto = Object.keys(p.fotosCor || {});
+  let corAtual = coresFoto[0];
+  const corDe = c => coresFoto.find(k => chaveCor(k) === chaveCor(c));
   const on = lista.includes(p.id);
   const specs = [
     ['Tipo', p.tipo], ['Modelo', p.modelo], ['Fabricante', p.fabricante], ['Estrutura', p.estrutura], ['Código', p.codigo]
   ].filter(([, v]) => v);
   const rel = BASE.filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 10);
+  const galeria = () => `<div class="gallery-track" id="gTrack">${fotos.length ? fotos.map((f, i) => `<img ${i ? 'loading="lazy" ' : ''}src="${esc(f)}" alt="${esc(p.nome)}">`).join('') : '<div class="empty" style="flex:0 0 100%">Sem foto</div>'}</div>
+        ${fotos.length > 1 ? `<div class="gallery-dots" id="gDots">${fotos.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+        ${fotos.length ? `<button class="gallery-expand" id="gExpand" aria-label="Mostrar ao cliente"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ''}`;
+  const miniaturas = () => `${fotos.length > 1 ? `<div class="thumbs" id="gThumbs">${fotos.map((f, i) => `<img src="${esc(f)}" data-i="${i}" class="${i ? '' : 'on'}" alt="">`).join('')}</div>` : ''}`;
   main.innerHTML = `<div class="pdp">
     <div>
-      <div class="gallery">
-        <div class="gallery-track" id="gTrack">${fotos.length ? fotos.map((f, i) => `<img ${i ? 'loading="lazy" ' : ''}src="${esc(f)}" alt="${esc(p.nome)}">`).join('') : '<div class="empty" style="flex:0 0 100%">Sem foto</div>'}</div>
-        ${fotos.length > 1 ? `<div class="gallery-dots" id="gDots">${fotos.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
-        ${fotos.length ? `<button class="gallery-expand" id="gExpand" aria-label="Mostrar ao cliente"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ''}
+      <div class="gallery" id="gBox">${galeria()}
       </div>
-      ${fotos.length > 1 ? `<div class="thumbs" id="gThumbs">${fotos.map((f, i) => `<img src="${esc(f)}" data-i="${i}" class="${i ? '' : 'on'}" alt="">`).join('')}</div>` : ''}
+      <div id="gThumbsBox">${miniaturas()}</div>
+      ${coresFoto.length > 1 ? `<div class="cor-escolha" id="gCores">${coresFoto.map((c, i) => `<button type="button" data-cor="${esc(c)}" class="${i ? '' : 'on'}" aria-pressed="${!i}">${swatch(c)}${esc(c)}</button>`).join('')}</div>` : ''}
     </div>
     <div>
       <div class="pdp-head">
@@ -213,11 +220,11 @@ function viewProduto(id) {
         <div class="dim"><small>Altura</small><b>${m(p.altura) || '–'}</b> <span>m</span></div>
         <div class="dim"><small>Profund.</small><b>${m(p.profundidade) || '–'}</b> <span>m</span></div>
       </div>` : ''}
-      ${p.pecas ? `<div class="block"><h4>${p.cat === 'cozinha' || /cozinha/i.test(p.tipo || '') ? 'Peças da cozinha' : 'Itens do conjunto'}</h4>${p.pecas.map(pc => `<div class="peca">
-          ${pc.foto ? `<img loading="lazy" src="${esc(pc.foto)}" alt="" data-zoom="${esc(pc.foto)}">` : '<span class="peca-sem"></span>'}
+      ${p.pecas ? `<div class="block"><h4>${p.cat === 'cozinha' || /cozinha/i.test(p.tipo || '') ? 'Peças da cozinha' : 'Itens do conjunto'}</h4>${p.pecas.map((pc, pi) => `<div class="peca">
+          ${pc.foto ? `<img loading="lazy" src="${esc(pc.foto)}" alt="" data-zoom="${esc(pc.foto)}" data-peca="${pi}">` : '<span class="peca-sem"></span>'}
           <div class="peca-body"><div class="peca-nome">${pc.id ? `<a href="#p/${encodeURIComponent(pc.id)}">${esc(pc.nome)} ›</a>` : esc(pc.nome)}</div>
           ${pc.variantes.map(v => `<div class="peca-var">${swatch(v.cor)}<span>${esc(v.cor || 'Única')}</span><small>cód. ${esc(v.cod)}</small></div>`).join('')}</div>
-        </div>`).join('')}</div>` : (p.variantes || []).length ? `<div class="block"><h4>Cores e códigos</h4><ul class="specs">${p.variantes.map(v => `<li style="align-items:center">${swatch(v.cor)}<b style="flex:1">${esc(v.cor || 'Única')}</b><span style="min-width:0;font-size:12px;color:var(--ink-3)">cód. ${esc(v.cod)}</span></li>`).join('')}</ul></div>` : (p.cores || []).length ? `<div class="block"><h4>Cores disponíveis</h4><div class="colors">${p.cores.map(c => `<span class="color">${swatch(c)}${esc(c)}</span>`).join('')}</div></div>` : ''}
+        </div>`).join('')}</div>` : (p.variantes || []).length ? `<div class="block"><h4>Cores e códigos</h4><ul class="specs">${p.variantes.map(v => `<li style="align-items:center"${coresFoto.length > 1 && corDe(v.cor) ? ` data-cor="${esc(corDe(v.cor))}" class="tem-foto"` : ''}>${swatch(v.cor)}<b style="flex:1">${esc(v.cor || 'Única')}</b><span style="min-width:0;font-size:12px;color:var(--ink-3)">cód. ${esc(v.cod)}</span></li>`).join('')}</ul></div>` : (p.cores || []).length ? `<div class="block"><h4>Cores disponíveis</h4><div class="colors">${p.cores.map(c => `<span class="color">${swatch(c)}${esc(c)}</span>`).join('')}</div></div>` : ''}
       ${(() => { const cj = BASE.filter(x => x.conjunto && x.id !== p.id && (x.pecas || []).some(pc => pc.id === p.id)); return cj.length ? `<div class="block"><h4>Conjunto com cadeiras</h4><div class="hscroll">${cj.map(card).join('')}</div></div>` : ''; })()}
       ${(p.itens || []).length ? `<div class="block"><h4>Destaques</h4><div class="feats">${p.itens.map(i => `<span class="feat">${esc(i)}</span>`).join('')}</div></div>` : ''}
       ${specs.length ? `<div class="block"><h4>Ficha técnica</h4><ul class="specs">${specs.map(([k, v]) => `<li><span>${k}</span><b>${esc(v)}</b></li>`).join('')}</ul></div>` : ''}
@@ -231,27 +238,42 @@ function viewProduto(id) {
   </div>
   ${rel.length ? `<div class="related"><div class="section-title"><h3>Mais em ${esc(catDe(p.cat).nome)}</h3><a href="#c/${p.cat}">Ver todos</a></div><div class="hscroll">${rel.map(card).join('')}</div></div>` : ''}`;
 
-  const track = $('#gTrack');
-  const syncDots = () => {
-    const i = Math.round(track.scrollLeft / track.clientWidth);
-    document.querySelectorAll('#gDots i').forEach((d, k) => d.classList.toggle('on', k === i));
-    document.querySelectorAll('#gThumbs img').forEach((d, k) => d.classList.toggle('on', k === i));
+  let track, atual;
+  const open = () => openViewer(atual, Math.round(track.scrollLeft / track.clientWidth) || 0);
+  const ligarGaleria = () => {
+    track = $('#gTrack');
+    atual = fotos === p.fotos ? p : { ...p, fotos };
+    const syncDots = () => {
+      const i = Math.round(track.scrollLeft / track.clientWidth);
+      document.querySelectorAll('#gDots i').forEach((d, k) => d.classList.toggle('on', k === i));
+      document.querySelectorAll('#gThumbs img').forEach((d, k) => d.classList.toggle('on', k === i));
+    };
+    track.addEventListener('scroll', () => requestAnimationFrame(syncDots), { passive: true });
+    const th = $('#gThumbs');
+    if (th) th.onclick = e => { const i = e.target.dataset.i; if (i != null) track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); };
+    if ($('#gExpand')) $('#gExpand').onclick = open;
+    track.onclick = e => { if (e.target.tagName === 'IMG') open(); };
+    prepararFoto(atual);
   };
-  track.addEventListener('scroll', () => requestAnimationFrame(syncDots), { passive: true });
-  const th = $('#gThumbs');
-  if (th) th.onclick = e => { const i = e.target.dataset.i; if (i != null) track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); };
-  const open = () => openViewer(p, Math.round(track.scrollLeft / track.clientWidth) || 0);
-  if ($('#gExpand')) $('#gExpand').onclick = open;
-  track.onclick = e => { if (e.target.tagName === 'IMG') open(); };
+  // tocar numa cor troca as fotos do produto (e das peças, quando houver)
+  const trocarCor = c => {
+    if (!p.fotosCor || !p.fotosCor[c] || c === corAtual) return;
+    corAtual = c; fotos = p.fotosCor[c];
+    $('#gBox').innerHTML = galeria(); $('#gThumbsBox').innerHTML = miniaturas();
+    document.querySelectorAll('#gCores button').forEach(b => { const s = b.dataset.cor === c; b.classList.toggle('on', s); b.setAttribute('aria-pressed', s); });
+    main.querySelectorAll('img[data-peca]').forEach(img => { const pc = p.pecas[img.dataset.peca], f = (pc.fotosCor && pc.fotosCor[c]) || pc.foto; if (img.dataset.zoom !== f) { img.dataset.zoom = f; img.src = f; } });
+    ligarGaleria();
+  };
+  main.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => { trocarCor(b.dataset.cor); if (b.tagName === 'LI') $('#gBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  ligarGaleria();
   // tocar na foto de uma peça abre ela grande
   main.querySelectorAll('[data-zoom]').forEach(img => img.onclick = () => {
     const i = fotos.indexOf(img.dataset.zoom);
-    if (i >= 0) openViewer(p, i); else openViewer({ ...p, fotos: [img.dataset.zoom] }, 0);
+    if (i >= 0) openViewer(atual, i); else openViewer({ ...p, fotos: [img.dataset.zoom] }, 0);
   });
   $('#showBtn').onclick = () => fotos.length ? open() : toast('Produto sem foto');
   $('#favBtn').onclick = e => e.currentTarget.classList.toggle('on', toggleLista(p.id));
-  prepararFoto(p);
-  $('#waBtn').onclick = () => compartilhar([p]);
+  $('#waBtn').onclick = () => compartilhar([atual]);
   window.scrollTo(0, 0);
 }
 
@@ -263,22 +285,22 @@ const SITE = location.origin + location.pathname;
 // porque o celular cancela o "Compartilhar" se ele demorar para abrir.
 const fotoPronta = new Map(), fotoPrep = new Map();
 function prepararFoto(p) {
-  if (!foto(p) || fotoPrep.has(p.id)) return;
-  fotoPrep.set(p.id, (async () => {
+  if (!foto(p) || fotoPrep.has(foto(p))) return;
+  fotoPrep.set(foto(p), (async () => {
     const img = new Image();
     await new Promise((ok, erro) => { img.onload = ok; img.onerror = erro; img.src = foto(p); });
     const k = Math.min(1, 1280 / img.naturalWidth), c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
     const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
-    if (b) fotoPronta.set(p.id, new File([b], p.id + '.jpg', { type: 'image/jpeg' }));
+    if (b) fotoPronta.set(foto(p), new File([b], p.id + '.jpg', { type: 'image/jpeg' }));
   })().catch(() => {}));
 }
 const abrirWhats = txt => { location.href = 'https://wa.me/?text=' + encodeURIComponent(txt); };
 async function compartilhar(arr) {
   const link = arr.length === 1 ? SITE + '#p/' + encodeURIComponent(arr[0].id) : SITE;
   const txt = 'Baianão Móveis e Eletro\n\n' + arr.map(textoProduto).join('\n\n') + '\n\nVeja no catálogo: ' + link;
-  const files = arr.map(p => fotoPronta.get(p.id)).filter(Boolean);
+  const files = arr.map(p => fotoPronta.get(foto(p))).filter(Boolean);
   try {
     if (files.length && navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text: txt }); return; }
     if (navigator.share) { await navigator.share({ text: txt }); return; }
@@ -404,7 +426,7 @@ async function guardarFotos() {
   const celular = matchMedia('(pointer: coarse)').matches;
   if (!window.caches || !navigator.serviceWorker?.controller || !navigator.onLine || con.saveData || con.type === 'cellular' || (celular && con.type !== 'wifi')) return;
   const tem = new Set((await (await caches.open('catalogo-img')).keys()).map(k => k.url));
-  const fila = [...new Set([...BASE.map(p => (p.fotos || [])[0]), ...BASE.flatMap(p => [...(p.fotos || []), ...(p.pecas || []).map(c => c.foto)])])]
+  const fila = [...new Set([...BASE.map(p => (p.fotos || [])[0]), ...BASE.flatMap(p => [...(p.fotos || []), ...(p.pecas || []).map(c => c.foto)]), ...BASE.flatMap(p => [...Object.values(p.fotosCor || {}).flat(), ...(p.pecas || []).flatMap(c => Object.values(c.fotosCor || {}))])])]
     .filter(f => f && !tem.has(new URL(f, location.href).href));
   let falhas = 0;
   await Promise.all([0, 1, 2].map(async () => {
