@@ -24,7 +24,8 @@ const CORES = [
   [/nogueira|walnut/i, '#7a5236'], [/castanho/i, '#6e4a2f'], [/mel/i, '#c58d4b'], [/cinza|grafite|gray/i, '#7d8088'],
   [/azul|blue/i, '#3b5bb5'], [/verde|green/i, '#4f8a5b'], [/bege|areia|linho/i, '#d8c6a5'], [/marrom/i, '#6b4428'],
   [/vermelh|red/i, '#c0272d'], [/amarel/i, '#e8c547'], [/ypê|ipe/i, '#9a6b41'], [/savana/i, '#c19a6b'], [/canela/i, '#9c6a3c'],
-  [/tabaco/i, '#7b5233'], [/jequitib/i, '#b07d4f'], [/cedro/i, '#a5683d'], [/prata|alum/i, '#c0c3c8'], [/dourad|gold/i, '#c9a23f']
+  [/tabaco/i, '#7b5233'], [/jequitib/i, '#b07d4f'], [/cedro/i, '#a5683d'], [/prata|alum/i, '#c0c3c8'], [/dourad|gold/i, '#c9a23f'],
+  [/vinho/i, '#6d1a2b'], [/avel[ãa]/i, '#8a7362'], [/vanil+a/i, '#d3c3ab'], [/[aá]rtico/i, '#f7f8f8'], [/creme/i, '#dccfbb'], [/lunar/i, '#7b8089'], [/tauari/i, '#a4622f'], [/bali/i, '#c98a3c'], [/cinnamon/i, '#a8774a'], [/marfim/i, '#e9dfc8'], [/gris/i, '#9a9da1']
 ];
 const corHex = nome => { const parts = String(nome).split('/'); return parts.map(n => (CORES.find(([r]) => r.test(n)) || [0, '#cfd2dc'])[1]); };
 const swatch = nome => {
