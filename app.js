@@ -16,7 +16,7 @@ let lista = store.get('bn-lista', []);          // lista do cliente (ids)
 
 // ---------- cores ----------
 const CORES = [
-  [/capuc+ino/i, '#9c7b66'], [/castor/i, '#b5a08a'], [/gelo/i, '#dfe1e4'], [/neve/i, '#ffffff'], [/cumaru/i, '#9a6236'], [/fendi/i, '#cfc6b8'], [/[aâ]mbar/i, '#a8774a'], [/caramelo/i, '#a9683a'],
+  [/capuc+ino/i, '#9c7b66'], [/castor/i, '#b5a08a'], [/gelo/i, '#dfe1e4'], [/neve/i, '#ffffff'], [/cumaru/i, '#9a6236'], [/fendi/i, '#cfc6b8'], [/^[aâ]mbar\s*$/i, '#a8774a'], [/^\s*off\s*$/i, '#efe9dc'], [/nude/i, '#d9c3b0'], [/caramelo/i, '#a9683a'],
   [/avena/i, "#cdb79c"], [/grafito|chumbo/i, "#4a4b50"],
   [/off ?white|offwhite/i, '#efe9dc'], [/branco|white/i, '#ffffff'], [/preto|black/i, '#1d1d1f'],
   [/freij[oó]/i, '#b98a5a'], [/am[eê]nd/i, '#d9bb8f'], [/cinam/i, '#a8774a'], [/nature/i, '#c8a274'],
